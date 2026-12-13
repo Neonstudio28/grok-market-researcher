@@ -24,6 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Backstop: real monitoring output belongs in a private copy, never a public fork.
+      - name: Refuse public competitive intelligence
+        run: |
+          if [ "${{ github.event.repository.private }}" != "true" ] && [ -f config.yaml ]; then
+            echo "config.yaml is present in a public repository. Remove it or use a private copy." >&2
+            exit 1
+          fi
+
       # Until config.yaml is committed, scheduled runs do nothing.
       - id: config
         run: |
@@ -66,7 +74,7 @@ jobs:
           [ -z "$paths" ] && exit 0
           git config user.name "market-researcher"
           git config user.email "market-researcher@users.noreply.github.com"
-          git add $paths
+          git add -f $paths
           git diff --cached --quiet && exit 0
           git commit -m "Market brief: $(date -u +%F)"
           git push

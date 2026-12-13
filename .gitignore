@@ -4,3 +4,9 @@ __pycache__/
 .pytest_cache/
 .env
 *.tmp
+
+# Real monitoring configuration and output can contain competitive intelligence.
+# In a private operational copy, add them deliberately with git add -f.
+config.yaml
+data/
+reports/
