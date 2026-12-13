@@ -45,6 +45,14 @@ def _unique(items: list[str]) -> list[str]:
     return out
 
 
+def _join(base: str, href: str) -> str:
+    """urljoin that shrugs off malformed links instead of raising."""
+    try:
+        return urljoin(base, href)
+    except ValueError:
+        return ""
+
+
 def is_feed(fetched: Fetched) -> bool:
     head = fetched.text.lstrip()[:200].lower()
     kind = fetched.content_type.lower()
@@ -70,7 +78,7 @@ def _feed(fetched: Fetched) -> dict:
             elif tag == "link" and child.get("rel", "alternate") == "alternate":
                 link = child.get("href") or _clean(child.text or "")
         if title or link:
-            posts.append({"title": title, "link": urljoin(fetched.url, link) if link else ""})
+            posts.append({"title": title, "link": _join(fetched.url, link) if link else ""})
     if not posts:
         raise FetchError("feed has no entries")
     return {"kind": "feed", "posts": posts}
@@ -137,7 +145,7 @@ def _html(fetched: Fetched, ignore: list[re.Pattern]) -> dict:
             ctas.append(label)
         href = anchor.get("href")
         if anchor.name == "a" and href:
-            target = urlsplit(urljoin(fetched.url, href))
+            target = urlsplit(_join(fetched.url, href))
             if target.scheme in ("http", "https") and target.netloc == host:
                 address = f"{target.scheme}://{target.netloc}{target.path.rstrip('/') or '/'}"
                 if keep(address):

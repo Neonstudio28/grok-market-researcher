@@ -96,6 +96,9 @@ def run_weekly(
             except FetchError as exc:
                 failures.append(f"{company.name}: {page.url}: {exc}")
                 continue
+            except Exception as exc:  # one odd page must not stop the whole run
+                failures.append(f"{company.name}: {page.url}: could not read ({type(exc).__name__})")
+                continue
             old = store.load(company.name, page.url)
             if old and _collapsed(old, snapshot):
                 failures.append(

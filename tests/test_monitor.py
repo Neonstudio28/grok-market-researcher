@@ -60,6 +60,25 @@ def test_menu_links_do_not_run_together():
     assert "Home Pricing" in extract(Fetched("https://x.example/", "text/html", html))["lines"]
 
 
+def test_malformed_link_is_skipped():
+    html = "<a href='http://[bad'>Get started</a><p>" + "word " * 30 + "</p>"
+    assert extract(Fetched("https://x.example/", "text/html", html))["links"] == []
+
+
+def test_one_broken_page_does_not_stop_the_run(site, fetcher, tmp_path, monkeypatch):
+    seed(site)
+    real = fetcher.get
+
+    def get(url, render=False):
+        if url.endswith("/rival"):
+            raise RuntimeError("boom")
+        return real(url, render)
+
+    monkeypatch.setattr(fetcher, "get", get)
+    result = run_weekly(config(site), tmp_path, fetcher, None, DAY1)
+    assert result.failed and "could not read (RuntimeError)" in result.path.read_text()
+
+
 def test_baseline_then_changes_then_quiet(site, fetcher, tmp_path):
     seed(site)
     first = run_weekly(config(site), tmp_path, fetcher, None, DAY1)
