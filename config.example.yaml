@@ -1,0 +1,30 @@
+# Copy to config.yaml and edit. Unknown keys are rejected, so typos surface.
+
+you:
+  name: Your Company
+  description: One or two sentences on what you sell and to whom.
+  pages:
+    - url: https://yourcompany.example
+      type: home
+
+competitors:
+  - name: Competitor One
+    x_handle: competitorone        # optional, without @
+    pages:
+      - url: https://competitor-one.example
+        type: home
+      - url: https://competitor-one.example/pricing
+        type: pricing
+        render: true               # page built by JavaScript; needs Playwright
+      - url: https://competitor-one.example/blog/rss.xml
+        type: feed
+  - name: Competitor Two
+    pages:
+      - url: https://competitor-two.example
+        ignore:                    # regular expressions; matching text is skipped
+          - "cookie"
+          - "\\d[\\d,]+ (users|teams) and counting"
+
+model: grok-4.7      # XAI_MODEL overrides this
+research: true       # let Grok search the web and X for ads and announcements
+request_delay: 1.0   # seconds between requests to the same site

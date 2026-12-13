@@ -1,0 +1,72 @@
+name: Market brief
+
+on:
+  schedule:
+    - cron: "30 2 * * 1"   # Mondays 08:00 India time
+    - cron: "30 4 1 * *"   # 1st of the month 10:00 India time
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Which job to run
+        type: choice
+        options: [weekly, strategy, check]
+        default: weekly
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-brief
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Until config.yaml is committed, scheduled runs do nothing.
+      - id: config
+        run: |
+          if [ -f config.yaml ]; then echo "found=yes" >> "$GITHUB_OUTPUT"
+          else echo "No config.yaml yet: nothing to do." >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - if: steps.config.outputs.found == 'yes'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - if: steps.config.outputs.found == 'yes'
+        run: |
+          if grep -Eq '^[^#]*render:[[:space:]]*true' config.yaml; then
+            pip install -r requirements-render.txt
+            playwright install --with-deps chromium
+          else
+            pip install -r requirements.txt
+          fi
+
+      - if: steps.config.outputs.found == 'yes'
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          MR_TIMEZONE: Asia/Kolkata
+          JOB: ${{ inputs.job || (github.event.schedule == '30 4 1 * *' && 'strategy' || 'weekly') }}
+        run: |
+          touch "$RUNNER_TEMP/start"
+          status=0
+          python -m market_researcher "$JOB" || status=$?
+          if [ -d reports ]; then
+            find reports -maxdepth 1 -name '*.md' -newer "$RUNNER_TEMP/start" -exec cat {} + >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $status
+
+      # Runs even when a page failed, so what was observed is not lost.
+      - if: always() && steps.config.outputs.found == 'yes'
+        run: |
+          paths=""
+          for p in data reports; do [ -d "$p" ] && paths="$paths $p"; done
+          [ -z "$paths" ] && exit 0
+          git config user.name "market-researcher"
+          git config user.email "market-researcher@users.noreply.github.com"
+          git add $paths
+          git diff --cached --quiet && exit 0
+          git commit -m "Market brief: $(date -u +%F)"
+          git push
